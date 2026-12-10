@@ -1,0 +1,7 @@
+{
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "iterations": 1000,
+  "median_ns": 42113.0,
+  "p95_ns": 111898
+}
