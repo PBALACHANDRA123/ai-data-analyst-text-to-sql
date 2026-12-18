@@ -1,0 +1,18 @@
+{
+  "name": "ai-data-analyst-text-to-sql",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic translator from two fixed sales questions to parameterized SQL, with run history.",
+  "scripts": {
+    "check": "node --check hosting/worker.mjs && node --check hosting/engine.mjs && node --check hosting/store.mjs && node --check hosting/auth.mjs && node -e \"new Function(require('fs').readFileSync('hosting/ui.client','utf8'))\"",
+    "test": "node --test test/engine.test.mjs test/worker.test.mjs",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

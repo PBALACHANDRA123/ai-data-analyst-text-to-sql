@@ -1,6 +1,37 @@
 # Data Analyst Text to SQL
 
-Turn supported sales questions into parameterized SQLite queries.
+Ask a sales question in plain words, get a parameterized SQL query and the value it returns.
+
+**There is no language model in this path.** The translator matches two fixed question shapes
+(`total sales` and `order count`, each optionally followed by `for REGION`) and emits a
+parameterized SQL query. Anything outside those shapes is refused with a reason rather than
+guessed. The sample table has three rows, so the numbers are small on purpose.
+
+## Live app
+
+https://ai-data-analyst-text-to-sql.pbalachandra002.workers.dev
+
+Sign in with Google (only pbalachandra002@gmail.com is allowed), ask a question, and the last 100
+runs are kept in D1 for that account.
+
+## Stack
+
+- Cloudflare Worker serving the page, the JSON API and the Google sign-in routes
+- D1 for run history
+- Shared sign-in module (`hosting/auth.mjs`): Google OAuth, signed session cookie, single allowed address
+- `hosting/engine.mjs` holds the grammar, the SQL it emits, and the value computed over the same rows
+
+## Local development
+
+```sh
+npm install
+npm test
+npm run build
+```
+
+The original Python implementation (`engine.py`, `app.py`) is still in the repository and still
+passes its own tests; the Worker is a port of it and `test/engine.test.mjs` checks the port against
+the same `expected.json` the Python engine produces.
 
 The interpreter accepts two deterministic patterns: total sales and order count, optionally followed by 'for REGION'. It exposes the selected SQL and separate parameters. The queries run over synthetic data with SQLite query_only enabled. Arbitrary SQL and model-generated SQL are outside the interface.
 

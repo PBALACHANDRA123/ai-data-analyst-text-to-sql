@@ -1,0 +1,95 @@
+const $ = id => document.getElementById(id);
+const state = {signedIn: false};
+
+async function api(path, options) {
+  const response = await fetch(path, {headers: {"Content-Type": "application/json"}, ...options});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+
+function say(message, kind) {
+  const status = $("status");
+  status.textContent = message;
+  status.className = kind === "error" ? "error" : "muted";
+}
+
+function renderResult(result) {
+  $("answer").textContent = result.unit === "cents"
+    ? `${(result.value / 100).toFixed(2)} (${result.value} cents)`
+    : `${result.value} ${result.unit}`;
+  $("meta").textContent = `${result.rowsConsidered} row${result.rowsConsidered === 1 ? "" : "s"} considered · unit ${result.unit}`;
+  $("sql").textContent = result.query;
+  $("params").textContent = result.parameters.length ? `Parameters: ${JSON.stringify(result.parameters)}` : "Parameters: none";
+}
+
+async function loadRuns() {
+  const body = $("runs");
+  body.replaceChildren();
+  try {
+    const {runs, stats} = await api("/api/runs");
+    $("stat-runs").textContent = `${stats.runs} run${stats.runs === 1 ? "" : "s"} stored`;
+    for (const run of runs) {
+      const tr = document.createElement("tr");
+      const q = document.createElement("td");
+      q.textContent = run.question;
+      const v = document.createElement("td");
+      v.className = "num";
+      v.textContent = run.unit === "cents" ? (run.value / 100).toFixed(2) : String(run.value);
+      const w = document.createElement("td");
+      w.className = "muted";
+      w.textContent = String(run.created_at || "").replace("T", " ").slice(0, 16);
+      tr.append(q, v, w);
+      body.append(tr);
+    }
+    $("empty").hidden = runs.length > 0;
+  } catch (error) {
+    $("empty").hidden = false;
+    $("empty").textContent = error.message;
+  }
+}
+
+async function submit() {
+  const question = $("question").value.trim();
+  if (!question) return say("Type a question first.", "error");
+  $("run").disabled = true;
+  say("Running…");
+  try {
+    const result = await api("/api/run", {method: "POST", body: JSON.stringify({question})});
+    renderResult(result);
+    say("Analysis complete.");
+    await loadRuns();
+  } catch (error) {
+    say(error.message, "error");
+  } finally {
+    $("run").disabled = false;
+  }
+}
+
+async function boot() {
+  let session = {};
+  try {
+    session = await api("/api/session");
+    state.signedIn = session.signedIn;
+  } catch {
+    state.signedIn = false;
+  }
+  const onCloudflare = location.hostname.endsWith(".workers.dev");
+  $("who").textContent = state.signedIn ? (session.email || "Signed in") : "Not signed in";
+  if (!state.signedIn) {
+    $("account").hidden = false;
+    $("account").textContent = onCloudflare ? "Sign in with Google" : "Sign in";
+    $("account").href = session.loginUrl || "/auth/login";
+    $("run").disabled = true;
+    say(onCloudflare ? "Sign in with Google to run questions and keep your history." : "Sign in to run questions.", "error");
+    return;
+  }
+  $("account").hidden = true;
+  $("signout").hidden = false;
+  say("Ready.");
+  await loadRuns();
+}
+
+$("run").addEventListener("click", submit);
+$("question").addEventListener("keydown", event => { if (event.key === "Enter") submit(); });
+boot();

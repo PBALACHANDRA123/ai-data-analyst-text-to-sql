@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Analyst · Text to SQL</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><header class="bar"><strong>◇ Data Analyst</strong><span class="muted">Text to SQL</span>
+<span class="account"><a id="account" href="/auth/login" hidden>Sign in</a>
+<a id="signout" class="muted" href="/auth/logout" hidden>Sign out</a>
+<span id="who" class="muted">Checking your session…</span></span></header>
+<main>
+<h1>Ask a sales question, see the SQL</h1>
+<p class="lede">This is a deterministic translator, not a language model. It matches two fixed question shapes, emits a parameterized SQL query, and reports the value that query returns over a three-row sample table. Anything outside those shapes is refused rather than guessed.</p>
+<div class="columns">
+<section class="card">
+  <h2>Question</h2>
+  <label for="question">Ask about sales</label>
+  <input id="question" value="total sales for south" autocomplete="off">
+  <p class="hint">Supported: <code>total sales</code>, <code>order count</code>, optionally followed by <code>for REGION</code> (south, north).</p>
+  <button id="run">Run analysis</button>
+  <p id="status" role="status" class="muted">Loading…</p>
+  <div class="stats"><span id="stat-runs" class="chip">—</span><span id="stat-rows" class="chip">3 sample rows</span></div>
+</section>
+<section class="card">
+  <h2>Result</h2>
+  <p id="answer" class="answer">—</p>
+  <p id="meta" class="muted"></p>
+  <h3>Generated SQL</h3>
+  <pre id="sql" tabindex="0">—</pre>
+  <p id="params" class="muted"></p>
+</section>
+</div>
+<section class="card">
+  <h2>Recent questions</h2>
+  <table><thead><tr><th>Question</th><th class="num">Value</th><th>When</th></tr></thead>
+  <tbody id="runs"></tbody></table>
+  <p id="empty" class="empty" hidden>No questions yet. Run one above.</p>
+</section>
+</main>
+<footer><span class="muted">Deterministic pattern matching · parameterized SQL · no model in the path</span></footer>
+</body></html>
