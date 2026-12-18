@@ -168,3 +168,27 @@ test("the fixed Worker ignores forwarded identity metadata and preserves Google 
     cleanup();
   }
 });
+
+test("D1 failure returns correlated 503, logs safely and appears in metrics", async () => {
+  const {worker, cleanup} = await loadWorker();
+  const lines = [];
+  const saved = console.error;
+  const requestId = "local-health-check";
+  console.error = line => lines.push(JSON.parse(line));
+  try {
+    const DB = {prepare: () => { throw new Error("private connection detail"); }};
+    const response = await worker.fetch(new Request(`${ORIGIN}/health`, {headers: {"X-Request-Id": requestId}}), {DB});
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("X-Request-Id"), requestId);
+    assert.equal((await response.json()).db, false);
+    assert.equal(lines.some(line => line.requestId === requestId && line.status === 503 && line.event === "request"), true);
+    assert.doesNotMatch(JSON.stringify(lines), /private connection detail/);
+    const metrics = await worker.fetch(new Request(`${ORIGIN}/metrics`), {DB});
+    const body = await metrics.text();
+    assert.match(body, /text_to_sql_requests_total\{route="GET \/health",status="503"\} 1/);
+    assert.match(body, /text_to_sql_request_duration_milliseconds_count\{route="GET \/health"\} 1/);
+  } finally {
+    console.error = saved;
+    cleanup();
+  }
+});
