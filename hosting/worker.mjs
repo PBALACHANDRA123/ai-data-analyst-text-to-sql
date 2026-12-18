@@ -164,16 +164,17 @@ export default {
     const route = routeFor(url.pathname, request.method);
     let status = 500;
     try {
+      const isHead = request.method === 'HEAD';
       let response;
       try {
-        response = await handle({request, env, url, rid});
+        response = await handle({request: isHead ? new Request(request, {method: 'GET'}) : request, env, url, rid});
       } catch (error) {
         response = errorResponse(error, rid);
       }
       status = response.status;
       const headers = new Headers(response.headers);
       headers.set('X-Request-Id', rid);
-      return new Response(response.body, {status, headers});
+      return new Response(isHead ? null : response.body, {status, headers});
     } finally {
       const durationMs = Math.round((performance.now() - started) * 100) / 100;
       const key = `${route}:${status}`;
