@@ -68,13 +68,15 @@ async function handle({request, env, url, rid}) {
     let db = true;
     const started = performance.now();
     try {
-      await env.DB.prepare('SELECT 1 AS ok').first();
+      db = (await env.DB.prepare('SELECT 1 AS ok').first())?.ok === 1;
     } catch {
       db = false;
     }
     const dbLatencyMs = Math.round((performance.now() - started) * 100) / 100;
     return json({ok: db, service: 'text-to-sql', version: VERSION, db, dbLatencyMs, sampleRows: SALES.length, supported: SUPPORTED}, db ? 200 : 503);
   }
+
+  if (request.method === 'GET' && path === '/metrics') return renderMetrics();
 
   if (!path.startsWith('/api/')) return json({error: 'Unknown route.', requestId: rid}, 404);
 
@@ -107,18 +109,80 @@ async function handle({request, env, url, rid}) {
   return json({error: 'Unknown route.', requestId: rid}, 404);
 }
 
+const observedRoutes = new Set(['/api/run', '/api/runs', '/api/session', '/auth/login', '/auth/callback', '/auth/logout', '/health', '/metrics']);
+const counters = new Map();
+const durations = new Map();
+const BUCKETS = [25, 50, 100, 250, 500, 1000, 2500];
+
+function requestId(header) {
+  const value = typeof header === 'string' ? header.trim() : '';
+  return /^[A-Za-z0-9._:-]{8,128}$/.test(value) ? value : crypto.randomUUID();
+}
+
+function routeFor(path, method) {
+  if (assets.has(path)) return 'asset';
+  if (!observedRoutes.has(path)) return 'unmatched';
+  return `${method === 'GET' || method === 'POST' ? method : 'OTHER'} ${path}`;
+}
+
+function observe(route, ms) {
+  const stats = durations.get(route) || {count: 0, sum: 0, buckets: BUCKETS.map(() => 0)};
+  stats.count += 1;
+  stats.sum += ms;
+  BUCKETS.forEach((bound, i) => { if (ms <= bound) stats.buckets[i] += 1; });
+  durations.set(route, stats);
+}
+
+function renderMetrics() {
+    const lines = ['# TYPE text_to_sql_requests_total counter'];
+    for (const {route, status, count} of counters.values()) {
+      lines.push(`text_to_sql_requests_total{route="${route}",status="${status}"} ${count}`);
+    }
+    lines.push('# TYPE text_to_sql_request_duration_milliseconds histogram');
+    for (const [route, stats] of durations) {
+      const name = 'text_to_sql_request_duration_milliseconds';
+      BUCKETS.forEach((bound, i) => lines.push(`${name}_bucket{route="${route}",le="${bound}"} ${stats.buckets[i]}`));
+      lines.push(`${name}_bucket{route="${route}",le="+Inf"} ${stats.count}`,
+        `${name}_sum{route="${route}"} ${stats.sum.toFixed(2)}`,
+        `${name}_count{route="${route}"} ${stats.count}`);
+    }
+    return new Response(lines.join('\n') + '\n', {headers: {...SECURITY, 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8'}});
+}
+
+function errorResponse(error, rid) {
+    if (error instanceof HttpError) return json({error: error.message, requestId: rid}, error.status);
+    if (error instanceof AnalysisError || error?.name === 'AnalysisError') return json({error: error.message, requestId: rid}, 400);
+    if (error instanceof SyntaxError) return json({error: 'Body is not valid JSON.', requestId: rid}, 400);
+    return json({error: 'Something went wrong.', requestId: rid}, 500);
+}
+
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
+    const started = performance.now();
     const url = new URL(request.url);
-    const rid = crypto.randomUUID();
+    const rid = requestId(request.headers.get('x-request-id'));
+    const route = routeFor(url.pathname, request.method);
+    let status = 500;
     try {
-      return await handle({request, env, url, rid});
-    } catch (error) {
-      if (error instanceof HttpError) return json({error: error.message, requestId: rid}, error.status);
-      if (error instanceof AnalysisError || error?.name === 'AnalysisError') return json({error: error.message, requestId: rid}, 400);
-      if (error instanceof SyntaxError) return json({error: 'Body is not valid JSON.', requestId: rid}, 400);
-      console.error(JSON.stringify({rid, error: String(error?.stack || error)}));
-      return json({error: 'Something went wrong.', requestId: rid}, 500);
+      let response;
+      try {
+        response = await handle({request, env, url, rid});
+      } catch (error) {
+        response = errorResponse(error, rid);
+      }
+      status = response.status;
+      const headers = new Headers(response.headers);
+      headers.set('X-Request-Id', rid);
+      return new Response(response.body, {status, headers});
+    } finally {
+      const durationMs = Math.round((performance.now() - started) * 100) / 100;
+      const key = `${route}:${status}`;
+      const count = (counters.get(key)?.count || 0) + 1;
+      counters.set(key, {route, status, count});
+      observe(route, durationMs);
+      const level = status >= 500 ? 'error' : 'info';
+      (status >= 500 ? console.error : console.log)(JSON.stringify({ts: new Date().toISOString(), service: 'text-to-sql',
+        level, event: 'request', requestId: rid, method: request.method, route, status, durationMs}));
     }
   }
 };

@@ -29,6 +29,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - run: node test/load.mjs
       - name: Apply the D1 schema
         run: npx wrangler d1 execute ai-data-analyst-text-to-sql --remote --file drizzle/0001_runs.sql
         env:
