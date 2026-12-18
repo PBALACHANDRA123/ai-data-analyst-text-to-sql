@@ -78,16 +78,12 @@ async function handle({request, env, url, rid}) {
 
   if (!path.startsWith('/api/')) return json({error: 'Unknown route.', requestId: rid}, 404);
 
-  const chatgptOwner = request.headers.get('oai-authenticated-user-id');
-  const accessEmail = request.headers.get('cf-access-authenticated-user-email');
-  const googleOwner = await sessionOwner(request, env);
-  const owner = chatgptOwner || accessEmail || googleOwner || null;
-  const authMode = chatgptOwner ? 'chatgpt' : accessEmail ? 'access' : googleOwner ? 'google' : 'none';
+  const owner = await sessionOwner(request, env);
   if (path === '/api/session' && request.method === 'GET') {
     return json({
       signedIn: Boolean(owner),
-      authMode,
-      email: accessEmail || googleOwner || null,
+      authMode: owner ? 'google' : 'none',
+      email: owner,
       loginUrl: '/auth/login',
       logoutUrl: '/auth/logout'
     });

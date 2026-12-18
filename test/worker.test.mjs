@@ -145,3 +145,26 @@ test("the sign-in routes exist and refuse a callback without a matching state", 
     cleanup();
   }
 });
+
+
+test("the fixed Worker ignores forwarded identity metadata and preserves Google sessions", async () => {
+  const {worker, cleanup} = await loadWorker();
+  const env = {DB: fakeD1(), SESSION_SECRET: "test-secret", ALLOWED_EMAIL: "fixture@example.test"};
+  try {
+    // Run in process with synthetic data only.
+    for (const name of ["oai-authenticated-user-id", "cf-access-authenticated-user-email"]) {
+      const headers = {[name]: "untrusted@example.test"};
+      assert.equal((await worker.fetch(new Request(`${ORIGIN}/api/runs`, {headers}), env)).status, 401);
+      const session = await worker.fetch(new Request(`${ORIGIN}/api/session`, {headers}), env);
+      assert.equal((await session.json()).signedIn, false);
+      const signed = await worker.fetch(new Request(`${ORIGIN}/api/session`, {
+        headers: {...headers, Cookie: await cookieFor("fixture@example.test")}
+      }), env);
+      const body = await signed.json();
+      assert.equal(body.authMode, "google");
+      assert.equal(body.email, "fixture@example.test");
+    }
+  } finally {
+    cleanup();
+  }
+});

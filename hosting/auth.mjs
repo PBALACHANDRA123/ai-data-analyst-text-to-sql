@@ -1,4 +1,4 @@
-// Sign-in for apps that run outside ChatGPT Sites.
+// Google sign-in for the Cloudflare Worker.
 //
 // Google is the identity provider. After the code exchange the Worker mints its
 // own signed session cookie, so every later request carries the account without
@@ -90,8 +90,7 @@ function idTokenClaims(idToken) {
   }
 }
 
-// The signed-in address, or null. ChatGPT's header and Cloudflare Access's
-// header are accepted first so the same file also works on those hosts.
+// The signed-in address, or null. The public Worker does not trust forwarded identity headers.
 export async function sessionOwner(request, env) {
   const payload = await readSession(env?.SESSION_SECRET, getCookie(request, COOKIE));
   if (!payload) return null;

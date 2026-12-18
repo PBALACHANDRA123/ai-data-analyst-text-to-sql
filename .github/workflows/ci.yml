@@ -27,3 +27,17 @@ jobs:
           name: tested-container
           path: portfolio-app.tar.gz
           retention-days: 7
+  worker:
+    name: Worker checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
