@@ -17,7 +17,7 @@ function say(message, kind) {
 function renderResult(result) {
   $("answer").textContent = result.unit === "cents"
     ? `${(result.value / 100).toFixed(2)} (${result.value} cents)`
-    : `${result.value} ${result.unit}`;
+    : `${result.value} ${result.value === 1 ? "order" : "orders"}`;
   $("meta").textContent = `${result.rowsConsidered} row${result.rowsConsidered === 1 ? "" : "s"} considered · unit ${result.unit}`;
   $("sql").textContent = result.query;
   $("params").textContent = result.parameters.length ? `Parameters: ${JSON.stringify(result.parameters)}` : "Parameters: none";
