@@ -41,3 +41,16 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+  worker-load:
+    name: Local Worker load gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node test/load.mjs
