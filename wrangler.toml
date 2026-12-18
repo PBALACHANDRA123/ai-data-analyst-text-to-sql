@@ -11,3 +11,8 @@ database_id = "271b5960-636c-431f-a122-98456f2ee740"
 [vars]
 GOOGLE_CLIENT_ID = "477614136986-t0tuerfti7ftenj21l6e7m6r9bhv7p91.apps.googleusercontent.com"
 ALLOWED_EMAIL = "pbalachandra002@gmail.com"
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+head_sampling_rate = 0.25
