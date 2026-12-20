@@ -1,5 +1,11 @@
 # Data Analyst Text to SQL
 
+[Live app](https://ai-data-analyst-text-to-sql.pbalachandra002.workers.dev/) · [Code](https://github.com/PBALACHANDRA123/ai-data-analyst-text-to-sql)
+
+Sign-in is limited to one Google account, so the screenshot is the running console rather than a public demo.
+
+![A question translated into parameterized SQL, with the value that query returns](docs/screenshots/console.png)
+
 Ask a sales question in plain words, get a parameterized SQL query and the value it returns.
 
 **There is no language model in this path.** The translator matches two fixed question shapes
